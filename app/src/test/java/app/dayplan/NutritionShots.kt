@@ -17,6 +17,8 @@ import app.dayplan.ui.DayPlanTheme
 import app.dayplan.ui.Tab
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -178,6 +180,25 @@ class NutritionShots {
         compose.onRoot().captureRoboImage(File(out, "dish_weighed.png").path)
     }
 
+    @Test
+    fun goalBarColors() {
+        val g = app.dayplan.nutrition.domain.Goal(2200.0)
+        compose.setContent {
+            DayPlanTheme {
+                Column(Modifier.background(app.dayplan.ui.Palette.Bg).padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) {
+                    listOf(
+                        "Недобор 20 % — серый" to 1760.0,
+                        "Недобор 8 % — жёлтый" to 2024.0,
+                        "В пределах 5 % — зелёный" to 2250.0,
+                        "Перебор 8 % — жёлтый" to 2376.0,
+                        "Перебор 15 % — красный" to 2530.0 + 1,
+                    ).forEach { (t, a) -> app.dayplan.nutrition.ui.GoalBar(t, g, a, "ккал") }
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage(File(out, "goal_colors.png").path)
+    }
+
     @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
     @Test
     fun portionsAndExport() {
@@ -215,12 +236,12 @@ class NutritionShots {
     private companion object {
         const val SAMPLE = """Питание · СБ 09.02 · отдых · заправка · план W98 v1
 Факт: 442 ккал · Б 39 г · Ж 20 г · У 26 г
-План: 2300 ккал ±5% · Б ≥190 г · Ж 60 г ±5% (≤75) · У ≥250 г
+План: 2300 ккал · Б 190 г · Ж 60 г · У 250 г
 Разница: −1858 ккал · Б −151 · Ж −40 · У −224
 Приёмы: завтрак 242 · обед 0 · ужин 0 · перекус 200 · после тренировки 0 (ккал)
 Непроверенные продукты: 1 запись, 200 ккал
 Вес: 100,4 кг · среднее 7 дн: 100,6 кг, из 2 замеров
 Перенос целей: нет
-Источник: План дня 0.1.0 (параллель с Lifesum)"""
+Источник: План дня 0.1.0"""
     }
 }

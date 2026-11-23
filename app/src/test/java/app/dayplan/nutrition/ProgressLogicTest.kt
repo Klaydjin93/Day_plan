@@ -1,7 +1,6 @@
 package app.dayplan.nutrition
 
 import app.dayplan.nutrition.domain.Goal
-import app.dayplan.nutrition.domain.GoalMode
 import app.dayplan.nutrition.domain.WeightPoint
 import app.dayplan.nutrition.domain.Weights
 import app.dayplan.nutrition.domain.Zone
@@ -18,50 +17,35 @@ import java.time.LocalDate
 
 class ProgressLogicTest {
 
-    private val protein = Goal(190.0, GoalMode.MIN)
-    private val kcal = Goal(2200.0, GoalMode.TARGET, tolPct = 5.0)
-    private val fat = Goal(65.0, GoalMode.TARGET, tolPct = 5.0, max = 75.0)
-    private val plain = Goal(214.0, GoalMode.TARGET, specified = false)
+    private val kcal = Goal(2200.0)
+    private val fat = Goal(60.0)
 
     @Test
-    fun barScaleEndsAtTheHardEdge() {
-        // минимум у правого края
-        assertEquals(0.5f, protein.bar(95.0).fill, 1e-4f)
-        assertEquals(1f, protein.bar(250.0).fill, 0f)
-        assertNull(protein.bar(0.0).corridorStart)
-        // цель с коридором: шкала до верха коридора 2310, метка цели на 2200/2310
+    fun barScaleEndsAtPlusTenPercent() {
         val k = kcal.bar(2200.0)
-        assertEquals(2200f / 2310f, k.marker!!, 1e-4f)
-        assertEquals(2090f / 2310f, k.corridorStart!!, 1e-4f)
-        assertEquals(1f, k.corridorEnd!!, 1e-4f)
-        // цель с потолком: шкала до 75
-        val f = fat.bar(70.0)
-        assertEquals(70f / 75f, f.fill, 1e-4f)
-        assertEquals(65f / 75f, f.marker!!, 1e-4f)
-        assertEquals(Zone.WARN, f.zone)
-        // простая цель: шкала до неё самой
-        assertEquals(1f, plain.bar(300.0).fill, 0f)
-        assertEquals(Zone.OVER, plain.bar(300.0).zone)
+        assertEquals(1f / 1.1f, k.marker, 1e-4f)
+        assertEquals(0.95f / 1.1f, k.corridorStart, 1e-4f)
+        assertEquals(1.05f / 1.1f, k.corridorEnd, 1e-4f)
+        assertEquals(1f / 1.1f, k.fill, 1e-4f)
+        assertEquals(Zone.OK, k.zone)
+        assertEquals(1f, kcal.bar(3000.0).fill, 0f)
+        assertEquals(Zone.OVER, kcal.bar(3000.0).zone)
+        assertEquals(0f, kcal.bar(0.0).fill, 0f)
     }
 
     @Test
     fun remainderTexts() {
-        assertEquals("до минимума 62 г", protein.remainder(128.0, "г"))
-        assertEquals("минимум набран, +10 г", protein.remainder(200.0, "г"))
         assertEquals("осталось 640 ккал", kcal.remainder(1560.0, "ккал"))
-        assertEquals("в коридоре", kcal.remainder(2250.0, "ккал"))
-        assertEquals("сверх цели +90 ккал", kcal.remainder(2400.0, "ккал"))
-        assertEquals("выше коридора, до потолка 5 г", fat.remainder(70.0, "г"))
-        assertEquals("сверх потолка +3 г", fat.remainder(78.0, "г"))
-        assertEquals("цель достигнута", plain.remainder(214.0, "г"))
+        assertEquals("почти, осталось 160 ккал", kcal.remainder(2040.0, "ккал"))
+        assertEquals("в цели", kcal.remainder(2250.0, "ккал"))
+        assertEquals("чуть сверх цели, +5 г", fat.remainder(65.0, "г"))
+        assertEquals("сверх цели +10 г", fat.remainder(70.0, "г"))
     }
 
     @Test
     fun labels() {
-        assertEquals("≥ 190", protein.label())
-        assertEquals("2200 ± 5 %", kcal.label())
-        assertEquals("65 ± 5 % (≤ 75)", fat.label())
-        assertEquals("214", plain.label())
+        assertEquals("2200", kcal.label())
+        assertEquals("60", fat.label())
     }
 
     @Test

@@ -35,7 +35,7 @@ data class ExportInput(
 )
 
 /**
- * Итог дня для чата — формат из ТЗ «Итог дня для чата»: постоянные поля, план со смыслом цели (≥, ≤, ±),
+ * Итог дня для чата — формат из ТЗ «Итог дня для чата»: постоянные поля, план — числа целей,
  * строка непроверенных всегда, вес — только если замер есть.
  */
 object DayExport {
@@ -56,7 +56,7 @@ object DayExport {
         if (g == null) {
             appendLine("План: целей на этот день нет")
         } else {
-            appendLine("План: ${goal(g.kcal, "ккал", "")} · ${goal(g.protein, "г", "Б ")} · ${goal(g.fat, "г", "Ж ")} · ${goal(g.carbs, "г", "У ")}")
+            appendLine("План: ${i(g.kcal.value)} ккал · Б ${i(g.protein.value)} г · Ж ${i(g.fat.value)} г · У ${i(g.carbs.value)} г")
             appendLine("Разница: ${signed(k - g.kcal.value)} ккал · Б ${signed(p - g.protein.value)} · Ж ${signed(f - g.fat.value)} · У ${signed(c - g.carbs.value)}")
         }
         val byMeal = x.meals.joinToString(" · ") { m -> "${m.lowercase(RU)} ${i(x.entries.filter { it.meal == m }.sumOf { it.kcal })}" }
@@ -69,7 +69,7 @@ object DayExport {
             appendLine("Вес: ${d1(x.weightKg)} кг$avg")
         }
         appendLine("Перенос целей: " + (x.shiftedFrom?.let { "с ${day(it)}" + (x.dayType?.let { t -> " ($t)" } ?: "") } ?: "нет"))
-        append("Источник: План дня ${x.appVersion} (параллель с Lifesum)")
+        append("Источник: План дня ${x.appVersion}")
         if (withProducts) {
             appendLine()
             appendLine()
@@ -85,16 +85,6 @@ object DayExport {
     }
 
     fun day(date: LocalDate): String = "${DOW[date.dayOfWeek.value - 1]} ${date.format(DDMM)}"
-
-    /** «2200 ккал ±5%», «Б ≥190 г», «Ж 65 г ±5% (≤75)», без смысла — просто число. */
-    fun goal(g: Goal, unit: String, prefix: String): String {
-        val v = "${i(g.value)} $unit"
-        if (!g.specified) return prefix + v
-        return when (g.mode) {
-            GoalMode.MIN -> "$prefix≥$v"
-            GoalMode.TARGET -> prefix + v + (g.tolPct?.let { " ±${i(it)}%" } ?: "") + (g.max?.let { " (≤${i(it)})" } ?: "")
-        }
-    }
 
     private fun i(x: Double) = x.roundToInt().toString()
     private fun d1(x: Double) = String.format(RU, "%.1f", x)

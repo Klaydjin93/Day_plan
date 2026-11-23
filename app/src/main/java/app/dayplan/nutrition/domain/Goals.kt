@@ -1,36 +1,33 @@
 package app.dayplan.nutrition.domain
 
 import app.dayplan.model.Nutrition
-import app.dayplan.model.TargetSpec
-
-enum class GoalMode { MIN, TARGET }
-
-/** Зона факта относительно цели — по ней красится прогресс-бар. */
-enum class Zone { BELOW, OK, WARN, OVER }
 
 /**
- * Одна цель дня.
- * MIN — минимум, больше нормально. TARGET — цель; tolPct задаёт коридор ±, max — жёсткий потолок.
- * specified = false: смысл цели планом не задан, число показывается как простая цель.
+ * Зона факта относительно цели — по ней красится прогресс-бар.
+ * BELOW — недобор больше 10 % (серый), WARN — отклонение 5–10 % в любую сторону (жёлтый),
+ * OK — в пределах ±5 % (зелёный), OVER — перебор больше 10 % (красный).
  */
-data class Goal(
-    val value: Double,
-    val mode: GoalMode,
-    val tolPct: Double? = null,
-    val max: Double? = null,
-    val specified: Boolean = true,
-) {
-    val lowerEdge: Double get() = if (mode == GoalMode.TARGET && tolPct != null) value * (1 - tolPct / 100) else value
-    val upperEdge: Double get() = if (mode == GoalMode.TARGET && tolPct != null) value * (1 + tolPct / 100) else value
+enum class Zone { BELOW, WARN, OK, OVER }
 
-    fun zone(actual: Double): Zone = when (mode) {
-        GoalMode.MIN -> if (actual >= value) Zone.OK else Zone.BELOW
-        GoalMode.TARGET -> when {
-            actual < lowerEdge -> Zone.BELOW
-            actual <= upperEdge -> Zone.OK
-            max != null && actual <= max -> Zone.WARN
-            else -> Zone.OVER
+/** Одна цель дня — просто число. Смысл «минимум / коридор / потолок» не используется (решение 23.11.2026). */
+data class Goal(val value: Double) {
+
+    /** Отклонение факта от цели в процентах: −12 — недобор 12 %, +3 — перебор 3 %. */
+    fun deviationPct(actual: Double): Double = if (value <= 0) 0.0 else (actual - value) / value * 100
+
+    fun zone(actual: Double): Zone {
+        val d = deviationPct(actual)
+        return when {
+            d < -NEAR_PCT -> Zone.BELOW
+            d > NEAR_PCT -> Zone.OVER
+            d < -OK_PCT || d > OK_PCT -> Zone.WARN
+            else -> Zone.OK
         }
+    }
+
+    companion object {
+        const val OK_PCT = 5.0
+        const val NEAR_PCT = 10.0
     }
 }
 
@@ -39,31 +36,14 @@ data class DayGoals(
     val protein: Goal,
     val fat: Goal,
     val carbs: Goal,
-) {
-    /** Все четыре цели получили смысл из плана. */
-    val fromPlan: Boolean get() = listOf(kcal, protein, fat, carbs).all { it.specified }
-}
+)
 
 object GoalsMapper {
-
-    fun from(n: Nutrition): DayGoals {
-        val t = n.targets
-        return DayGoals(
-            kcal = goal(n.kcal, t?.kcal),
-            protein = goal(n.proteinG, t?.proteinG),
-            fat = goal(n.fatG, t?.fatG),
-            carbs = goal(n.carbsG, t?.carbsG),
-        )
-    }
-
-    private fun goal(value: Int, spec: TargetSpec?): Goal {
-        if (spec == null) return Goal(value.toDouble(), GoalMode.TARGET, specified = false)
-        val mode = if (spec.mode.equals("min", ignoreCase = true)) GoalMode.MIN else GoalMode.TARGET
-        return Goal(
-            value = value.toDouble(),
-            mode = mode,
-            tolPct = spec.tolPct.takeIf { mode == GoalMode.TARGET },
-            max = spec.max.takeIf { mode == GoalMode.TARGET },
-        )
-    }
+    /** Цели дня из плана. Поле targets в плане (смысл целей) читается, но больше не используется. */
+    fun from(n: Nutrition) = DayGoals(
+        kcal = Goal(n.kcal.toDouble()),
+        protein = Goal(n.proteinG.toDouble()),
+        fat = Goal(n.fatG.toDouble()),
+        carbs = Goal(n.carbsG.toDouble()),
+    )
 }

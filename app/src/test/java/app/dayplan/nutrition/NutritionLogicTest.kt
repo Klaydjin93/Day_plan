@@ -5,7 +5,6 @@ import app.dayplan.model.Plan
 import app.dayplan.nutrition.data.PlanImportEntity
 import app.dayplan.nutrition.data.TargetsImport
 import app.dayplan.nutrition.domain.DishMath
-import app.dayplan.nutrition.domain.GoalMode
 import app.dayplan.nutrition.domain.GoalsMapper
 import app.dayplan.nutrition.domain.Ingredient
 import app.dayplan.nutrition.domain.Nutrients
@@ -44,40 +43,25 @@ class NutritionLogicTest {
     }
 
     @Test
-    fun goalsFromPlanTargets() {
+    fun goalsAreJustNumbersEvenWhenPlanHasTargets() {
+        // в плане у белка mode=min, у жиров tol 5 % и потолок 75 — это больше не влияет на цели
         val g = GoalsMapper.from(nutritionPlan.days[0].nutrition!!)
-        assertTrue(g.fromPlan)
-        assertEquals(GoalMode.MIN, g.protein.mode)
-        assertEquals(GoalMode.MIN, g.carbs.mode)
-        assertEquals(GoalMode.TARGET, g.kcal.mode)
-        assertEquals(5.0, g.kcal.tolPct!!, 0.0)
+        assertEquals(listOf(2300.0, 190.0, 60.0, 250.0), listOf(g.kcal, g.protein, g.fat, g.carbs).map { it.value })
+        assertEquals(GoalsMapper.from(oldPlan.days[0].nutrition!!).fat.value, oldPlan.days[0].nutrition!!.fatG.toDouble(), 0.0)
     }
 
     @Test
-    fun goalsWithoutTargetsAreUnspecifiedPlainTargets() {
-        val g = GoalsMapper.from(oldPlan.days[0].nutrition!!)
-        assertFalse(g.fromPlan)
-        assertEquals(GoalMode.TARGET, g.fat.mode)
-        assertNull(g.fat.tolPct)
-        assertNull(g.fat.max)
-    }
-
-    @Test
-    fun zones() {
-        val g = GoalsMapper.from(nutritionPlan.days[0].nutrition!!)
-        // белок — минимум 190
-        assertEquals(Zone.BELOW, g.protein.zone(189.0))
-        assertEquals(Zone.OK, g.protein.zone(230.0))
-        // ккал 2300 ±5 %: коридор 2185–2415
-        assertEquals(Zone.BELOW, g.kcal.zone(2184.0))
-        assertEquals(Zone.OK, g.kcal.zone(2185.0))
-        assertEquals(Zone.OK, g.kcal.zone(2415.0))
-        assertEquals(Zone.OVER, g.kcal.zone(2416.0))
-        // жиры 60 ±5 % (57–63), потолок 75
-        assertEquals(Zone.OK, g.fat.zone(62.0))
-        assertEquals(Zone.WARN, g.fat.zone(70.0))
-        assertEquals(Zone.WARN, g.fat.zone(75.0))
-        assertEquals(Zone.OVER, g.fat.zone(75.5))
+    fun zonesByDeviation() {
+        val kcal = GoalsMapper.from(nutritionPlan.days[0].nutrition!!).kcal // 2300
+        assertEquals(Zone.BELOW, kcal.zone(2069.0))  // −10,04 % — серый
+        assertEquals(Zone.WARN, kcal.zone(2070.0))   // −10 % — жёлтый
+        assertEquals(Zone.WARN, kcal.zone(2184.0))   // −5,04 %
+        assertEquals(Zone.OK, kcal.zone(2185.0))     // −5 % — зелёный
+        assertEquals(Zone.OK, kcal.zone(2415.0))     // +5 %
+        assertEquals(Zone.WARN, kcal.zone(2416.0))   // +5,04 % — жёлтый
+        assertEquals(Zone.WARN, kcal.zone(2530.0))   // +10 %
+        assertEquals(Zone.OVER, kcal.zone(2531.0))   // +10,04 % — красный
+        assertEquals(Zone.BELOW, kcal.zone(0.0))
     }
 
     @Test

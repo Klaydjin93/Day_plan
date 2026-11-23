@@ -147,9 +147,6 @@ fun NutritionDayScreen(
                             fontSize = 12.sp, color = Palette.Hema, modifier = Modifier.padding(top = 8.dp),
                         )
                     }
-                    if (!targets.goals.fromPlan) {
-                        Text("Смысл целей не задан планом — показаны как простые цели.", fontSize = 12.sp, color = Palette.Muted, modifier = Modifier.padding(top = 8.dp))
-                    }
                     targets.notes.forEach { Bullet(it, Palette.Muted) }
                 }
             }
